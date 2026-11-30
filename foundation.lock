@@ -1,0 +1,5 @@
+format foundation.lock/v1
+root flags 0.1.0
+target linux
+package texts 0.1.7 sha256:15c031f02a612b619067f5eaa1895027a317a507a2b3116d464bacf05b9b6c49 registry foundation
+edge flags texts

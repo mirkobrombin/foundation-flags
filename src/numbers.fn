@@ -1,0 +1,129 @@
+package flags
+
+import std.text
+import texts
+
+fn largest() u64 {
+    18446744073709551615
+}
+
+fn lowered(code u64) u64 {
+    code | 32
+}
+
+// Reads a number as Go's strconv.ParseInt does with base 0 and 64 bits,
+// failing with the words Go's flag package gives: `parse error` or
+// `value out of range`.
+fn parseInt(value String) Result<i64, String> {
+    if value == "" return .Err("parse error")
+    var digits = text.Copy(value)
+    var negative = false
+    const sign = texts.ByteAt(value, 0)
+    if sign == 43 || sign == 45 {
+        negative = sign == 45
+        digits = texts.Slice(value, 1, text.ByteLen(value))
+    }
+    const magnitude = parseUnsigned(digits) else reason {
+        return .Err(reason)
+    }
+    const limit u64 = 9223372036854775808
+    if !negative && magnitude >= limit return .Err("value out of range")
+    if negative && magnitude > limit return .Err("value out of range")
+    if negative {
+        if magnitude == limit return .Ok(-9223372036854775807 - 1)
+        const small = i64.From(magnitude) else {
+            return .Err("value out of range")
+        }
+        return .Ok(-small)
+    }
+    const positive = i64.From(magnitude) else {
+        return .Err("value out of range")
+    }
+    .Ok(positive)
+}
+
+// The base a number is written in and where its digits start.
+struct based {
+    base u64
+    start u64
+}
+
+fn baseOf(value String) based {
+    const size = text.ByteLen(value)
+    if texts.ByteAt(value, 0) != 48 return based { base = 10 start = 0 }
+    if size >= 3 {
+        const mark = lowered(texts.ByteAt(value, 1))
+        if mark == 98 return based { base = 2 start = 2 }
+        if mark == 111 return based { base = 8 start = 2 }
+        if mark == 120 return based { base = 16 start = 2 }
+    }
+    based { base = 8 start = 1 }
+}
+
+fn digitValue(code u64) u64 {
+    if code >= 48 && code <= 57 return code - 48
+    const low = lowered(code)
+    if low >= 97 && low <= 122 return low - 87
+    99
+}
+
+fn parseUnsigned(value String) Result<u64, String> {
+    if value == "" return .Err("parse error")
+    const found = baseOf(value)
+    const cutoff = largest() / found.base + 1
+    var number u64 = 0
+    var underscores = false
+    var index = found.start
+    while index < text.ByteLen(value) {
+        const code = texts.ByteAt(value, index)
+        index += 1
+        if code == 95 {
+            underscores = true
+            continue
+        }
+        const digit = digitValue(code)
+        if digit >= found.base return .Err("parse error")
+        if number >= cutoff return .Err("value out of range")
+        number = number * found.base
+        if digit > largest() - number return .Err("value out of range")
+        number += digit
+    }
+    if underscores && !underscoreOK(value) return .Err("parse error")
+    .Ok(number)
+}
+
+// Reports whether the underscores of a number only separate its digits,
+// as Go's underscoreOK checks.
+fn underscoreOK(value String) bool {
+    var saw u64 = 94
+    var index u64 = 0
+    var hex = false
+    const size = text.ByteLen(value)
+    if size >= 2 && texts.ByteAt(value, 0) == 48 {
+        const mark = lowered(texts.ByteAt(value, 1))
+        if mark == 98 || mark == 111 || mark == 120 {
+            index = 2
+            saw = 48
+            hex = mark == 120
+        }
+    }
+    while index < size {
+        const code = texts.ByteAt(value, index)
+        index += 1
+        const low = lowered(code)
+        const digit = (code >= 48 && code <= 57) ||
+            (hex && low >= 97 && low <= 102)
+        if digit {
+            saw = 48
+            continue
+        }
+        if code == 95 {
+            if saw != 48 return false
+            saw = 95
+            continue
+        }
+        if saw == 95 return false
+        saw = 33
+    }
+    saw != 95
+}

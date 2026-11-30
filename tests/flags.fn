@@ -1,0 +1,522 @@
+package flags
+
+import texts
+
+fn sample() Set {
+    var set = NewSet("prog")
+    set.String("root", "/", "root of the user database")
+    set.String("interfaces", "/usr/share/accountsservice/interfaces",
+        "directory of extension interface descriptions")
+    set.Bool("session-bus", false, "serve on the session bus, for testing")
+    set.Bool("x", true, "short\nand on two lines")
+    set.Int("n", 5, "a `count` of things")
+    set.Int("zero", 0, "a number")
+    set.String("e", "", "empty default")
+    set
+}
+
+fn listOf(joined String) texts.List {
+    if joined == "" return texts.NewList()
+    texts.Split(joined, 124)
+}
+
+test "case 0" {
+    var set = sample()
+    const outcome = set.Parse(listOf(""))
+    expect(!outcome.Help && outcome.Failure == "")
+    expect(set.Text("root") == "/")
+    expect(set.Text("interfaces") ==
+        "/usr/share/accountsservice/interface" +
+        "s")
+    expect(set.On("session-bus") == false && set.On("x") == true)
+    expect(set.Number("n") == 5 && set.Text("e") == "")
+    expect(texts.Join(set.Args(), "|") ==
+        "")
+}
+
+test "case 1" {
+    var set = sample()
+    const outcome = set.Parse(listOf("-root|/r"))
+    expect(!outcome.Help && outcome.Failure == "")
+    expect(set.Text("root") == "/r")
+    expect(set.Text("interfaces") ==
+        "/usr/share/accountsservice/interface" +
+        "s")
+    expect(set.On("session-bus") == false && set.On("x") == true)
+    expect(set.Number("n") == 5 && set.Text("e") == "")
+    expect(texts.Join(set.Args(), "|") ==
+        "")
+}
+
+test "case 2" {
+    var set = sample()
+    const outcome = set.Parse(listOf("-root=/r|rest|-n|3"))
+    expect(!outcome.Help && outcome.Failure == "")
+    expect(set.Text("root") == "/r")
+    expect(set.Text("interfaces") ==
+        "/usr/share/accountsservice/interface" +
+        "s")
+    expect(set.On("session-bus") == false && set.On("x") == true)
+    expect(set.Number("n") == 5 && set.Text("e") == "")
+    expect(texts.Join(set.Args(), "|") ==
+        "rest|-n|3")
+}
+
+test "case 3" {
+    var set = sample()
+    const outcome = set.Parse(listOf("--root|/r"))
+    expect(!outcome.Help && outcome.Failure == "")
+    expect(set.Text("root") == "/r")
+    expect(set.Text("interfaces") ==
+        "/usr/share/accountsservice/interface" +
+        "s")
+    expect(set.On("session-bus") == false && set.On("x") == true)
+    expect(set.Number("n") == 5 && set.Text("e") == "")
+    expect(texts.Join(set.Args(), "|") ==
+        "")
+}
+
+test "case 4" {
+    var set = sample()
+    const outcome = set.Parse(listOf("-session-bus"))
+    expect(!outcome.Help && outcome.Failure == "")
+    expect(set.Text("root") == "/")
+    expect(set.Text("interfaces") ==
+        "/usr/share/accountsservice/interface" +
+        "s")
+    expect(set.On("session-bus") == true && set.On("x") == true)
+    expect(set.Number("n") == 5 && set.Text("e") == "")
+    expect(texts.Join(set.Args(), "|") ==
+        "")
+}
+
+test "case 5" {
+    var set = sample()
+    const outcome = set.Parse(listOf("-session-bus=false"))
+    expect(!outcome.Help && outcome.Failure == "")
+    expect(set.Text("root") == "/")
+    expect(set.Text("interfaces") ==
+        "/usr/share/accountsservice/interface" +
+        "s")
+    expect(set.On("session-bus") == false && set.On("x") == true)
+    expect(set.Number("n") == 5 && set.Text("e") == "")
+    expect(texts.Join(set.Args(), "|") ==
+        "")
+}
+
+test "case 6" {
+    var set = sample()
+    const outcome = set.Parse(listOf("-session-bus=maybe"))
+    expect(!outcome.Help)
+    expect(outcome.Failure ==
+        "invalid boolean value \"maybe\" for -s" +
+        "ession-bus: parse error")
+}
+
+test "case 7" {
+    var set = sample()
+    const outcome = set.Parse(listOf("-session-bus|false"))
+    expect(!outcome.Help && outcome.Failure == "")
+    expect(set.Text("root") == "/")
+    expect(set.Text("interfaces") ==
+        "/usr/share/accountsservice/interface" +
+        "s")
+    expect(set.On("session-bus") == true && set.On("x") == true)
+    expect(set.Number("n") == 5 && set.Text("e") == "")
+    expect(texts.Join(set.Args(), "|") ==
+        "false")
+}
+
+test "case 8" {
+    var set = sample()
+    const outcome = set.Parse(listOf("-nope"))
+    expect(!outcome.Help)
+    expect(outcome.Failure ==
+        "flag provided but not defined: -nope")
+}
+
+test "case 9" {
+    var set = sample()
+    const outcome = set.Parse(listOf("-h"))
+    expect(outcome.Help && outcome.Failure == "")
+}
+
+test "case 10" {
+    var set = sample()
+    const outcome = set.Parse(listOf("-help"))
+    expect(outcome.Help && outcome.Failure == "")
+}
+
+test "case 11" {
+    var set = sample()
+    const outcome = set.Parse(listOf("--help"))
+    expect(outcome.Help && outcome.Failure == "")
+}
+
+test "case 12" {
+    var set = sample()
+    const outcome = set.Parse(listOf("-"))
+    expect(!outcome.Help && outcome.Failure == "")
+    expect(set.Text("root") == "/")
+    expect(set.Text("interfaces") ==
+        "/usr/share/accountsservice/interface" +
+        "s")
+    expect(set.On("session-bus") == false && set.On("x") == true)
+    expect(set.Number("n") == 5 && set.Text("e") == "")
+    expect(texts.Join(set.Args(), "|") ==
+        "-")
+}
+
+test "case 13" {
+    var set = sample()
+    const outcome = set.Parse(listOf("--|-root|x"))
+    expect(!outcome.Help && outcome.Failure == "")
+    expect(set.Text("root") == "/")
+    expect(set.Text("interfaces") ==
+        "/usr/share/accountsservice/interface" +
+        "s")
+    expect(set.On("session-bus") == false && set.On("x") == true)
+    expect(set.Number("n") == 5 && set.Text("e") == "")
+    expect(texts.Join(set.Args(), "|") ==
+        "-root|x")
+}
+
+test "case 14" {
+    var set = sample()
+    const outcome = set.Parse(listOf("---x"))
+    expect(!outcome.Help)
+    expect(outcome.Failure ==
+        "bad flag syntax: ---x")
+}
+
+test "case 15" {
+    var set = sample()
+    const outcome = set.Parse(listOf("-=x"))
+    expect(!outcome.Help)
+    expect(outcome.Failure ==
+        "bad flag syntax: -=x")
+}
+
+test "case 16" {
+    var set = sample()
+    const outcome = set.Parse(listOf("-root"))
+    expect(!outcome.Help)
+    expect(outcome.Failure ==
+        "flag needs an argument: -root")
+}
+
+test "case 17" {
+    var set = sample()
+    const outcome = set.Parse(listOf("-n|abc"))
+    expect(!outcome.Help)
+    expect(outcome.Failure ==
+        "invalid value \"abc\" for flag -n: par" +
+        "se error")
+}
+
+test "case 18" {
+    var set = sample()
+    const outcome = set.Parse(listOf("-n|0x1F"))
+    expect(!outcome.Help && outcome.Failure == "")
+    expect(set.Text("root") == "/")
+    expect(set.Text("interfaces") ==
+        "/usr/share/accountsservice/interface" +
+        "s")
+    expect(set.On("session-bus") == false && set.On("x") == true)
+    expect(set.Number("n") == 31 && set.Text("e") == "")
+    expect(texts.Join(set.Args(), "|") ==
+        "")
+}
+
+test "case 19" {
+    var set = sample()
+    const outcome = set.Parse(listOf("-n|-0b101"))
+    expect(!outcome.Help && outcome.Failure == "")
+    expect(set.Text("root") == "/")
+    expect(set.Text("interfaces") ==
+        "/usr/share/accountsservice/interface" +
+        "s")
+    expect(set.On("session-bus") == false && set.On("x") == true)
+    expect(set.Number("n") == -5 && set.Text("e") == "")
+    expect(texts.Join(set.Args(), "|") ==
+        "")
+}
+
+test "case 20" {
+    var set = sample()
+    const outcome = set.Parse(listOf("-n|010"))
+    expect(!outcome.Help && outcome.Failure == "")
+    expect(set.Text("root") == "/")
+    expect(set.Text("interfaces") ==
+        "/usr/share/accountsservice/interface" +
+        "s")
+    expect(set.On("session-bus") == false && set.On("x") == true)
+    expect(set.Number("n") == 8 && set.Text("e") == "")
+    expect(texts.Join(set.Args(), "|") ==
+        "")
+}
+
+test "case 21" {
+    var set = sample()
+    const outcome = set.Parse(listOf("-n|0o17"))
+    expect(!outcome.Help && outcome.Failure == "")
+    expect(set.Text("root") == "/")
+    expect(set.Text("interfaces") ==
+        "/usr/share/accountsservice/interface" +
+        "s")
+    expect(set.On("session-bus") == false && set.On("x") == true)
+    expect(set.Number("n") == 15 && set.Text("e") == "")
+    expect(texts.Join(set.Args(), "|") ==
+        "")
+}
+
+test "case 22" {
+    var set = sample()
+    const outcome = set.Parse(listOf("-n|1_000"))
+    expect(!outcome.Help && outcome.Failure == "")
+    expect(set.Text("root") == "/")
+    expect(set.Text("interfaces") ==
+        "/usr/share/accountsservice/interface" +
+        "s")
+    expect(set.On("session-bus") == false && set.On("x") == true)
+    expect(set.Number("n") == 1000 && set.Text("e") == "")
+    expect(texts.Join(set.Args(), "|") ==
+        "")
+}
+
+test "case 23" {
+    var set = sample()
+    const outcome = set.Parse(listOf("-n|0x_1f"))
+    expect(!outcome.Help && outcome.Failure == "")
+    expect(set.Text("root") == "/")
+    expect(set.Text("interfaces") ==
+        "/usr/share/accountsservice/interface" +
+        "s")
+    expect(set.On("session-bus") == false && set.On("x") == true)
+    expect(set.Number("n") == 31 && set.Text("e") == "")
+    expect(texts.Join(set.Args(), "|") ==
+        "")
+}
+
+test "case 24" {
+    var set = sample()
+    const outcome = set.Parse(listOf("-n|1__0"))
+    expect(!outcome.Help)
+    expect(outcome.Failure ==
+        "invalid value \"1__0\" for flag -n: pa" +
+        "rse error")
+}
+
+test "case 25" {
+    var set = sample()
+    const outcome = set.Parse(listOf("-n|9223372036854775807"))
+    expect(!outcome.Help && outcome.Failure == "")
+    expect(set.Text("root") == "/")
+    expect(set.Text("interfaces") ==
+        "/usr/share/accountsservice/interface" +
+        "s")
+    expect(set.On("session-bus") == false && set.On("x") == true)
+    expect(set.Number("n") == 9223372036854775807 && set.Text("e") == "")
+    expect(texts.Join(set.Args(), "|") ==
+        "")
+}
+
+test "case 26" {
+    var set = sample()
+    const outcome = set.Parse(listOf("-n|9223372036854775808"))
+    expect(!outcome.Help)
+    expect(outcome.Failure ==
+        "invalid value \"9223372036854775808\" " +
+        "for flag -n: value out of range")
+}
+
+test "case 27" {
+    var set = sample()
+    const outcome = set.Parse(listOf("-n|-9223372036854775808"))
+    expect(!outcome.Help && outcome.Failure == "")
+    expect(set.Text("root") == "/")
+    expect(set.Text("interfaces") ==
+        "/usr/share/accountsservice/interface" +
+        "s")
+    expect(set.On("session-bus") == false && set.On("x") == true)
+    expect(set.Number("n") == -9223372036854775808 && set.Text("e") == "")
+    expect(texts.Join(set.Args(), "|") ==
+        "")
+}
+
+test "case 28" {
+    var set = sample()
+    const outcome = set.Parse(listOf("-n|-9223372036854775809"))
+    expect(!outcome.Help)
+    expect(outcome.Failure ==
+        "invalid value \"-9223372036854775809\"" +
+        " for flag -n: value out of range")
+}
+
+test "case 29" {
+    var set = sample()
+    const outcome = set.Parse(listOf("-n|99999999999999999999999x"))
+    expect(!outcome.Help)
+    expect(outcome.Failure ==
+        "invalid value \"999999999999999999999" +
+        "99x\" for flag -n: value out of range")
+}
+
+test "case 30" {
+    var set = sample()
+    const outcome = set.Parse(listOf("-n|+7"))
+    expect(!outcome.Help && outcome.Failure == "")
+    expect(set.Text("root") == "/")
+    expect(set.Text("interfaces") ==
+        "/usr/share/accountsservice/interface" +
+        "s")
+    expect(set.On("session-bus") == false && set.On("x") == true)
+    expect(set.Number("n") == 7 && set.Text("e") == "")
+    expect(texts.Join(set.Args(), "|") ==
+        "")
+}
+
+test "case 31" {
+    var set = sample()
+    const outcome = set.Parse(listOf("-n|"))
+    expect(!outcome.Help)
+    expect(outcome.Failure ==
+        "invalid value \"\" for flag -n: parse " +
+        "error")
+}
+
+test "case 32" {
+    var set = sample()
+    const outcome = set.Parse(listOf("-n|0x"))
+    expect(!outcome.Help)
+    expect(outcome.Failure ==
+        "invalid value \"0x\" for flag -n: pars" +
+        "e error")
+}
+
+test "case 33" {
+    var set = sample()
+    const outcome = set.Parse(listOf("-n|0"))
+    expect(!outcome.Help && outcome.Failure == "")
+    expect(set.Text("root") == "/")
+    expect(set.Text("interfaces") ==
+        "/usr/share/accountsservice/interface" +
+        "s")
+    expect(set.On("session-bus") == false && set.On("x") == true)
+    expect(set.Number("n") == 0 && set.Text("e") == "")
+    expect(texts.Join(set.Args(), "|") ==
+        "")
+}
+
+test "case 34" {
+    var set = sample()
+    const outcome = set.Parse(listOf("-n|_1"))
+    expect(!outcome.Help)
+    expect(outcome.Failure ==
+        "invalid value \"_1\" for flag -n: pars" +
+        "e error")
+}
+
+test "case 35" {
+    var set = sample()
+    const outcome = set.Parse(listOf("-n|08"))
+    expect(!outcome.Help)
+    expect(outcome.Failure ==
+        "invalid value \"08\" for flag -n: pars" +
+        "e error")
+}
+
+test "case 36" {
+    var set = sample()
+    const outcome = set.Parse(listOf("-x=0"))
+    expect(!outcome.Help && outcome.Failure == "")
+    expect(set.Text("root") == "/")
+    expect(set.Text("interfaces") ==
+        "/usr/share/accountsservice/interface" +
+        "s")
+    expect(set.On("session-bus") == false && set.On("x") == false)
+    expect(set.Number("n") == 5 && set.Text("e") == "")
+    expect(texts.Join(set.Args(), "|") ==
+        "")
+}
+
+test "case 37" {
+    var set = sample()
+    const outcome = set.Parse(listOf("-x=T"))
+    expect(!outcome.Help && outcome.Failure == "")
+    expect(set.Text("root") == "/")
+    expect(set.Text("interfaces") ==
+        "/usr/share/accountsservice/interface" +
+        "s")
+    expect(set.On("session-bus") == false && set.On("x") == true)
+    expect(set.Number("n") == 5 && set.Text("e") == "")
+    expect(texts.Join(set.Args(), "|") ==
+        "")
+}
+
+test "case 38" {
+    var set = sample()
+    const outcome = set.Parse(listOf("-e="))
+    expect(!outcome.Help && outcome.Failure == "")
+    expect(set.Text("root") == "/")
+    expect(set.Text("interfaces") ==
+        "/usr/share/accountsservice/interface" +
+        "s")
+    expect(set.On("session-bus") == false && set.On("x") == true)
+    expect(set.Number("n") == 5 && set.Text("e") == "")
+    expect(texts.Join(set.Args(), "|") ==
+        "")
+}
+
+test "case 39" {
+    var set = sample()
+    const outcome = set.Parse(listOf("a|-root|/r"))
+    expect(!outcome.Help && outcome.Failure == "")
+    expect(set.Text("root") == "/")
+    expect(set.Text("interfaces") ==
+        "/usr/share/accountsservice/interface" +
+        "s")
+    expect(set.On("session-bus") == false && set.On("x") == true)
+    expect(set.Number("n") == 5 && set.Text("e") == "")
+    expect(texts.Join(set.Args(), "|") ==
+        "a|-root|/r")
+}
+
+test "case 40" {
+    var set = sample()
+    const outcome = set.Parse(listOf("-root|/a|-root|/b"))
+    expect(!outcome.Help && outcome.Failure == "")
+    expect(set.Text("root") == "/b")
+    expect(set.Text("interfaces") ==
+        "/usr/share/accountsservice/interface" +
+        "s")
+    expect(set.On("session-bus") == false && set.On("x") == true)
+    expect(set.Number("n") == 5 && set.Text("e") == "")
+    expect(texts.Join(set.Args(), "|") ==
+        "")
+}
+
+test "case 41" {
+    var set = sample()
+    const outcome = set.Parse(listOf("-n=|1"))
+    expect(!outcome.Help)
+    expect(outcome.Failure ==
+        "invalid value \"\" for flag -n: parse " +
+        "error")
+}
+
+test "the usage reads as Go prints it" {
+    expect(sample().Usage() ==
+        "Usage of prog:\n  -e string\n    \tempt" +
+        "y default\n  -interfaces string\n    \t" +
+        "directory of extension interface des" +
+        "criptions (default \"/usr/share/accou" +
+        "ntsservice/interfaces\")\n  -n count\n " +
+        "   \ta count of things (default 5)\n  " +
+        "-root string\n    \troot of the user d" +
+        "atabase (default \"/\")\n  -session-bus" +
+        "\n    \tserve on the session bus, for " +
+        "testing\n  -x\tshort\n    \tand on two l" +
+        "ines (default true)\n  -zero int\n    " +
+        "\ta number\n")
+}
